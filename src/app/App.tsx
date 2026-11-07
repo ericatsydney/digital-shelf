@@ -132,6 +132,11 @@ export function App() {
         selectedUnit={selectedUnit}
         onSelectUnit={(unitId) => dispatch({ type: 'select-unit', unitId })}
       />
+
+      <footer className="site-footer">
+        <strong>Disclaimer:</strong> Personal collection of my own built and customized toys, digitalized for display and sharing with friends.
+        Non-commercial. No downloads provided.
+      </footer>
     </main>
   );
 }
