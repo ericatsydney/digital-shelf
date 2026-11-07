@@ -49,6 +49,17 @@ Use subagent-driven development for bounded tasks.
 - Review each task before starting the next.
 - Do not create commits automatically.
 
+## 4a. UI changes: human check before automated tests
+
+For any UI/visual change, do this before running any automated test:
+
+1. Make the change.
+2. Start the local Vite server (port 4173 when available; otherwise report the exact URL).
+3. Capture the rendered screen (Playwright MCP / browser) and return it in chat with the URL.
+4. Stop and wait for the user's visual approval.
+
+Do NOT run `tsc`, `npm run test`, `npm run build`, or `npx playwright test` until the user says the UI looks good. If the user rejects it, iterate on steps 1-4 (no tests). Only after approval continue to section 5. This saves time when the human check fails. Non-UI changes skip this gate.
+
 ## 5. Verification
 
 Run all of the following:
