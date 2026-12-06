@@ -2,6 +2,7 @@ import { useGLTF } from '@react-three/drei';
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { loadCollection } from '../data/collection';
 import { loadStages } from '../data/stages';
+import { buildDeepLink, parseDeepLink } from './deepLink';
 import type { CollectionRecord, StageRecord } from './types';
 import { CommandSheet } from '../components/CommandSheet';
 import { StageSwitcher } from '../components/StageSwitcher';
@@ -47,24 +48,34 @@ export function App() {
     let active = true;
 
     const loadResources = async () => {
-      try {
-        const result = await loadCollection('/collection.json');
-        if (!active) return;
-        setRecords(result.records);
-        setSkipped(result.skipped);
-        setCollectionStatus(result.records.length === 0 ? 'empty' : 'ready');
-        // Start every visit on the first unit, batched with the collection so the empty prompt never flashes.
-        if (result.records.length > 0) dispatch({ type: 'select-unit', unitId: result.records[0].id });
-      } catch {
-        if (active) setCollectionStatus('error');
-      }
+      const [collectionResult, stagesResult] = await Promise.allSettled([
+        loadCollection('/collection.json'),
+        loadStages('/stages.json'),
+      ]);
+      if (!active) return;
 
-      try {
-        const result = await loadStages('/stages.json');
-        if (active) setStages(result);
-      } catch {
-        // The collection remains usable with the local hangar fallback.
+      // The collection stays usable with the local hangar fallback when stages fail to load.
+      const loadedStages = stagesResult.status === 'fulfilled' ? stagesResult.value : [fallbackStage];
+      if (stagesResult.status === 'fulfilled') setStages(loadedStages);
+
+      if (collectionResult.status === 'rejected') {
+        setCollectionStatus('error');
+        return;
       }
+      const result = collectionResult.value;
+      setRecords(result.records);
+      setSkipped(result.skipped);
+      setCollectionStatus(result.records.length === 0 ? 'empty' : 'ready');
+      if (result.records.length === 0) return;
+
+      // A shared link picks the unit and stage; otherwise start on the first unit. Batched so nothing flashes.
+      const link = parseDeepLink(
+        window.location.search,
+        result.records.map((record) => record.id),
+        loadedStages.map((stage) => stage.id),
+      );
+      dispatch({ type: 'select-unit', unitId: link.unitId ?? result.records[0].id });
+      if (link.stageId) dispatch({ type: 'select-stage', stageId: link.stageId });
     };
 
     void loadResources();
@@ -75,6 +86,17 @@ export function App() {
 
   const selectedUnit = records.find((record) => record.id === state.selectedUnitId) ?? null;
   const selectedStage = stages.find((stage) => stage.id === state.stageId) ?? stages[0];
+
+  // Keep the address bar on the current unit + stage so it can always be copied as a link.
+  useEffect(() => {
+    if (!state.selectedUnitId) return;
+    const { pathname, search, hash } = window.location;
+    window.history.replaceState(null, '', buildDeepLink(pathname, state.selectedUnitId, selectedStage.id, search, hash));
+  }, [state.selectedUnitId, selectedStage.id]);
+
+  const shareUrl = selectedUnit
+    ? buildDeepLink(`${window.location.origin}${window.location.pathname}`, selectedUnit.id, selectedStage.id, window.location.search, window.location.hash)
+    : undefined;
 
   if (collectionStatus === 'loading') {
     return <main className="app-shell app-shell--status">Loading collection…</main>;
@@ -92,7 +114,7 @@ export function App() {
     <main className="app-shell" style={{ '--stage-background': selectedStage.background } as React.CSSProperties}>
       <section className="hero-display" aria-label="Hero display">
         {selectedStage.posterBackground ? (
-          <PosterStage background={selectedStage.posterBackground} poster={selectedUnit?.poster} title={selectedUnit?.title} />
+          <PosterStage background={selectedStage.posterBackground} poster={selectedUnit?.poster} title={selectedUnit?.title} unitId={selectedUnit?.id} shareUrl={shareUrl} />
         ) : (
           <HeroCanvas
             unit={selectedUnit}
@@ -101,6 +123,7 @@ export function App() {
             cameraResetId={state.cameraResetId}
             onReady={handleUnitReady}
             onError={handleUnitError}
+            shareUrl={shareUrl}
           />
         )}
         <StageSwitcher

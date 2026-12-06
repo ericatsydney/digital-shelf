@@ -19,7 +19,8 @@ test.describe('tactical showcase smoke', () => {
     await forestStage.click();
     await expect(forestStage).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.hero-canvas')).toHaveAttribute('data-backdrop-variant', 'forest');
-    await expect(page.getByRole('button', { name: 'Capture PNG' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Share' })).toBeEnabled();
+    expect(page.url()).toContain('stage=forest');
 
     expect(errors).toEqual([]);
   });

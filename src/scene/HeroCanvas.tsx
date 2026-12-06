@@ -14,7 +14,7 @@ import { CinematicLook } from './CinematicLook';
 import { RuinedCityAtmosphere } from './RuinedCityAtmosphere';
 import { shouldShowAshMist } from './ashMist';
 import { getCinematicSettings, getRendererName, isSoftwareRenderer } from './cinematicSettings';
-import { CaptureButton } from '../components/CaptureButton';
+import { SharePanel } from '../components/SharePanel';
 import { ControlsHint } from '../components/ControlsHint';
 import { isHintDismissed, rememberHintDismissed } from '../components/hintPreference';
 
@@ -29,6 +29,7 @@ type HeroCanvasProps = {
   cameraResetId: number;
   onReady?: (requestId: number) => void;
   onError?: (requestId: number) => void;
+  shareUrl?: string;
 };
 
 type CameraVector = [number, number, number];
@@ -155,7 +156,7 @@ function CameraRig({ position, target, cameraResetId, controlsRef }: {
   return null;
 }
 
-export function HeroCanvas({ unit, stage, requestId, cameraResetId, onReady, onError }: HeroCanvasProps) {
+export function HeroCanvas({ unit, stage, requestId, cameraResetId, onReady, onError, shareUrl }: HeroCanvasProps) {
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
@@ -244,7 +245,7 @@ export function HeroCanvas({ unit, stage, requestId, cameraResetId, onReady, onE
       {loaded && !loadError && !hintDismissed && (
         <ControlsHint mode={turntable ? 'turntable' : 'orbit'} onDismiss={() => { rememberHintDismissed(); setHintDismissed(true); }} />
       )}
-      <CaptureButton canvas={canvas} unitId={unit.id} title={unit.title} />
+      <SharePanel canvas={canvas} unitId={unit.id} title={unit.title} url={shareUrl} />
     </div>
   );
 }

@@ -10,11 +10,15 @@ const SAVED_NOTICE_MS = 3000;
 export const defaultCaptureFilename = (unitId?: string) =>
   `digital-shelf-${unitId ? `${unitId}-` : ''}${new Date().toISOString().replace(/[:.]/g, '-')}.png`;
 
-/** Draws the scene above a caption strip (model title left, branding right); null if no 2D context is available. */
+/** Share of the scene's short side taken by the QR in the corner of the card. */
+const CARD_QR_RATIO = 0.18;
+
+/** Draws the scene above a caption strip (model title left, branding right) with the optional QR in the scene's bottom-right corner; null if no 2D context is available. */
 export function composeCaptureCanvas(
   source: HTMLCanvasElement,
   title: string,
   documentRef: Document = document,
+  qr: CanvasImageSource | null = null,
 ): HTMLCanvasElement | null {
   const target = documentRef.createElement('canvas');
   const context = target.getContext('2d');
@@ -24,6 +28,11 @@ export function composeCaptureCanvas(
   target.width = source.width;
   target.height = source.height + strip;
   context.drawImage(source, 0, 0);
+  if (qr) {
+    const side = Math.round(Math.min(source.width, source.height) * CARD_QR_RATIO);
+    const margin = Math.round(side * 0.1);
+    context.drawImage(qr, source.width - side - margin, source.height - side - margin, side, side);
+  }
   context.fillStyle = '#07111f';
   context.fillRect(0, source.height, target.width, strip);
   context.fillStyle = '#e8f7ff';
@@ -42,12 +51,13 @@ export function captureCanvas(
   filename = defaultCaptureFilename(),
   documentRef: Document = document,
   title?: string,
+  qr: CanvasImageSource | null = null,
 ): CaptureResult {
   if (!canvas) return { ok: false, code: 'canvas-unavailable' };
 
   let dataUrl: string;
   try {
-    const output = title ? composeCaptureCanvas(canvas, title, documentRef) ?? canvas : canvas;
+    const output = title ? composeCaptureCanvas(canvas, title, documentRef, qr) ?? canvas : canvas;
     dataUrl = output.toDataURL('image/png');
   } catch {
     return { ok: false, code: 'to-data-url-failed' };
@@ -76,9 +86,9 @@ export function captureCanvas(
   }
 }
 
-type CaptureOptions = { filename?: string; unitId?: string; title?: string };
+type CaptureOptions = { filename?: string; unitId?: string; title?: string; qr?: CanvasImageSource | null };
 
-export function useCapture(canvas: HTMLCanvasElement | null, { filename, unitId, title }: CaptureOptions = {}) {
+export function useCapture(canvas: HTMLCanvasElement | null, { filename, unitId, title, qr = null }: CaptureOptions = {}) {
   const [isCapturing, setIsCapturing] = useState(false);
   const [error, setError] = useState<CaptureErrorCode | null>(null);
   const [savedFilename, setSavedFilename] = useState<string | null>(null);
@@ -89,13 +99,13 @@ export function useCapture(canvas: HTMLCanvasElement | null, { filename, unitId,
   const capture = useCallback((): CaptureResult => {
     setIsCapturing(true);
     clearTimeout(savedTimer.current);
-    const result = captureCanvas(canvas, filename ?? defaultCaptureFilename(unitId), document, title);
+    const result = captureCanvas(canvas, filename ?? defaultCaptureFilename(unitId), document, title, qr);
     setError(result.ok ? null : result.code);
     setSavedFilename(result.ok ? result.filename : null);
     if (result.ok) savedTimer.current = setTimeout(() => setSavedFilename(null), SAVED_NOTICE_MS);
     setIsCapturing(false);
     return result;
-  }, [canvas, filename, unitId, title]);
+  }, [canvas, filename, unitId, title, qr]);
 
   return { capture, isCapturing, error, savedFilename };
 }

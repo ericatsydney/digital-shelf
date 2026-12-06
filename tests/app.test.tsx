@@ -112,3 +112,42 @@ describe('command UI', () => {
     expect(await screen.findByText('Collection unavailable')).toBeInTheDocument();
   });
 });
+
+describe('deep link', () => {
+  const twoUnits = [
+    ...collection,
+    { id: 'nu-gundam', title: 'Nu Gundam', category: 'MS', description: 'd', tags: ['t'], model: '/models/nu.glb' },
+  ];
+
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('selects the unit and stage named in the URL', async () => {
+    window.history.replaceState(null, '', '/?model=nu-gundam&stage=space');
+    mockFetch(twoUnits);
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Nu Gundam' })).toBeInTheDocument();
+    expect(window.location.search).toContain('stage=space');
+  });
+
+  it('falls back to defaults for unknown ids and writes the selection back without extra history', async () => {
+    window.history.replaceState(null, '', '/?model=bogus&stage=nope');
+    const length = window.history.length;
+    mockFetch(twoUnits);
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Light Guncannon' })).toBeInTheDocument();
+    expect(window.location.search).toBe('?model=light-guncannon&stage=hangar');
+    expect(window.history.length).toBe(length);
+  });
+});
+
+describe('deep link stage fallback', () => {
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('writes the stage that is actually shown, not an unknown id', async () => {
+    window.history.replaceState(null, '', '/');
+    mockFetch(collection);
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Light Guncannon' })).toBeInTheDocument();
+    expect(window.location.search).toBe('?model=light-guncannon&stage=hangar');
+  });
+});

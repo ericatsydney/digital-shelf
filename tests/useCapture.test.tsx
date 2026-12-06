@@ -1,9 +1,18 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CaptureButton } from '../src/components/CaptureButton';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SharePanel } from '../src/components/SharePanel';
 import { captureCanvas, composeCaptureCanvas, defaultCaptureFilename } from '../src/scene/useCapture';
 
+/** jsdom never loads images; settle the QR badge immediately so Save share card becomes available. */
+beforeEach(() => {
+  vi.stubGlobal('Image', class {
+    onload: (() => void) | null = null;
+    set src(_value: string) { queueMicrotask(() => this.onload?.()); }
+  });
+});
+
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -85,13 +94,15 @@ describe('captureCanvas', () => {
       .mockReturnValueOnce('data:image/png;base64,scene');
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
 
-    render(<CaptureButton canvas={canvas} filename="scene.png" />);
+    render(<SharePanel canvas={canvas} unitId="scene" url="https://x.test/?model=scene&stage=hangar" />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Capture PNG' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save share card' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Save share card' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Capture failed. Try again.');
-    expect(screen.getByRole('button', { name: 'Capture PNG' })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save share card' })).not.toBeDisabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Capture PNG' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save share card' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(toDataURL).toHaveBeenCalledTimes(2);
   });
@@ -116,6 +127,24 @@ describe('composeCaptureCanvas', () => {
     expect(context.drawImage).toHaveBeenCalledWith(source, 0, 0);
     const texts = context.fillText.mock.calls.map((call) => call[0]);
     expect(texts).toEqual(['Light Guncannon', 'Digital Shelf']);
+  });
+
+  it('places the QR in the bottom-right of the scene at about 18% of the short side', () => {
+    const context = { drawImage: vi.fn(), fillRect: vi.fn(), fillText: vi.fn(), measureText: vi.fn(() => ({ width: 10 })) };
+    const { documentRef } = fakeDocument(context);
+    const source = Object.assign(createCanvas(), { width: 1200, height: 800 });
+    const qr = createCanvas();
+
+    composeCaptureCanvas(source, 'Unit', documentRef, qr);
+
+    const call = context.drawImage.mock.calls.find((c) => c[0] === qr)!;
+    const [, x, y, w, h] = call;
+    expect(w).toBe(144);
+    expect(h).toBe(144);
+    expect(x + w).toBeLessThanOrEqual(1200);
+    expect(y + h).toBeLessThanOrEqual(800);
+    expect(x).toBeGreaterThan(1200 - 144 - 40);
+    expect(y).toBeGreaterThan(800 - 144 - 40);
   });
 
   it('returns null when a 2D context is unavailable so the raw canvas is saved', () => {
@@ -152,18 +181,20 @@ describe('defaultCaptureFilename', () => {
   });
 });
 
-describe('CaptureButton save confirmation', () => {
-  it('shows Saved <filename> after a successful capture and clears it after 3 seconds', () => {
+describe('SharePanel save confirmation', () => {
+  it('shows Saved <filename> after a successful capture and clears it after 3 seconds', async () => {
     vi.useFakeTimers();
     const canvas = createCanvas();
     vi.spyOn(canvas, 'toDataURL').mockReturnValue('data:image/png;base64,scene');
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
 
-    render(<CaptureButton canvas={canvas} filename="scene.png" />);
+    render(<SharePanel canvas={canvas} unitId="scene" url="https://x.test/?model=scene&stage=hangar" />);
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Capture PNG' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Saved scene.png');
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }));
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: 'Save share card' }));
+    expect(screen.getByRole('status')).toHaveTextContent(/Saved digital-shelf-scene-.*\.png/);
 
     act(() => { vi.advanceTimersByTime(3000); });
     expect(screen.queryByRole('status')).not.toBeInTheDocument();

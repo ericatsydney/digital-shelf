@@ -398,3 +398,21 @@ button {
 }
 
 .poster-stage__layer--unit { object-fit: contain; }
+
+.share-panel { top: 1rem; right: 1rem; }
+.share-panel__body {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  width: min(15rem, calc(100vw - 2rem));
+  padding: 0.8rem;
+  border: 1px solid #55d6ff;
+  background: rgba(7, 17, 31, 0.94);
+}
+.share-panel__qr { width: 100%; height: auto; aspect-ratio: 1; border-radius: 0.6rem; }
+.share-panel__caption { margin: 0; color: #e8f7ff; font-size: 0.72rem; letter-spacing: 0.14em; }
+.share-panel__actions { display: grid; gap: 0.4rem; width: 100%; }
+.share-panel__actions .capture-button { width: 100%; padding: 0.5rem 0.6rem; font-size: 0.85rem; }
+.share-panel__hint { margin: 0; color: #a9bbcd; font-size: 0.74rem; }
+.share-panel__fallback { margin: 0; color: #e8f7ff; font-size: 0.78rem; overflow-wrap: anywhere; }
+.share-panel__link { width: 100%; box-sizing: border-box; background: #0c1a2c; color: #e8f7ff; border: 1px solid #284c6e; padding: 0.35rem; font-size: 0.74rem; }
